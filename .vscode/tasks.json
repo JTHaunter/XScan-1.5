@@ -10,7 +10,11 @@
                 "UTF-8",
                 "-d",
                 "${workspaceFolder}\\bin",
-                "${workspaceFolder}\\src\\*.java"
+                "${workspaceFolder}\\src\\App.java",
+                "${workspaceFolder}\\src\\EbayListingProvider.java",
+                "${workspaceFolder}\\src\\Listing.java",
+                "${workspaceFolder}\\src\\ListingProvider.java",
+                "${workspaceFolder}\\src\\OllamaClient.java"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -20,6 +24,23 @@
                 "isDefault": true
             },
             "problemMatcher": "$javac"
+        },
+        {
+            "label": "run XScan",
+            "type": "shell",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin",
+                "App"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "build XScan",
+            "dependsOrder": "sequence",
+            "isBackground": false,
+            "problemMatcher": []
         }
     ]
 }

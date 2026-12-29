@@ -225,7 +225,6 @@ public class App {
 
         JScrollPane fieldScroll = createScrollPane(fields, CARD_ALT);
         fieldScroll.setBorder(BorderFactory.createLineBorder(CARD_BORDER));
-        fieldScroll.getViewport().setBorder(new EmptyBorder(2, 2, 2, 2));
 
         RoundedPanel assessmentCard = new RoundedPanel(CARD_ALT, CARD_BORDER, 17);
         assessmentCard.setLayout(new BorderLayout(0, 10));

@@ -3,12 +3,20 @@
     "configurations": [
         {
             "type": "java",
+            "name": "EbayListingProviderTest",
+            "request": "launch",
+            "mainClass": "EbayListingProviderTest",
+            "projectName": "XScan-1.5_b82a367a"
+        },
+        {
+            "type": "java",
             "name": "Launch XScan",
             "request": "launch",
             "mainClass": "App",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
-            "preLaunchTask": "build XScan"
+            "preLaunchTask": "build XScan",
+            "projectName": "XScan-1.5"
         }
     ]
 }
