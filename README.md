@@ -1,6 +1,6 @@
 # XScan
 
-XScan is a small Java desktop prototype for inspecting an eBay listing. Paste a listing URL to fetch its page, extract available listing information and eBay-hosted product images, and ask a local Ollama vision model to estimate visible condition.
+XScan is a small Java desktop prototype for inspecting an eBay listing. Paste a listing URL to fetch its page, extract available listing information and eBay-hosted product images, compare its price with current public eBay search results (or a manual reference), and ask a local Ollama vision model to estimate visible condition.
 
 ## Requirements
 
@@ -33,12 +33,17 @@ Run the focused extraction smoke test with:
 javac -encoding UTF-8 -cp bin -d bin test\*.java
 java -cp bin EbayListingProviderTest
 java -cp bin OllamaClientTest
+java -cp bin EbayPriceComparerTest
 ```
 
 ## What it reads
 
 The current listing provider fetches the public eBay page and extracts fields exposed in its HTML, such as title, price, seller, seller feedback, listed condition, product rating, and product images. eBay may deny direct app requests with HTTP 403; if that happens, listing extraction cannot proceed until an eBay API or browser-backed integration is added. Some fields may also be unavailable when eBay does not include them in the page response. The page preview uses Java's built-in HTML renderer; pages that rely on JavaScript may not look or behave exactly as they do in a full browser.
 
-The condition result is an AI estimate based only on the selected or downloaded listing images. It cannot verify functionality, authenticity, or hidden damage, and should not be treated as a guarantee.
+For a price check, XScan searches eBay's public active listings using the listing title and compares the asking price with the median when at least three prices can be read. If eBay blocks search or there are too few results, enter a manual market value in **Manual market value (fallback)**. Comparisons are approximate: active asking prices are not completed-sale prices, search matches may not be identical items, and shipping, taxes, seller differences, and condition differences are not normalized. The below/around/above labels use a 15% comparison band.
 
-`ListingProvider` is the integration point for a future eBay API-backed provider. No eBay API credentials are required for this prototype.
+**Disclaimer:** XScan's price and condition results are informational estimates only. They are not an appraisal, financial advice, or a guarantee, and may be inaccurate or incomplete. Independently verify the item, condition, price, shipping, taxes, and seller before buying. You are responsible for purchase decisions. This notice does not guarantee legal protection; consult a qualified lawyer about legal requirements for your use of the app.
+
+The condition result is an AI estimate based only on the selected or downloaded listing images. It cannot verify functionality, authenticity, or hidden damage. Consider that estimate alongside the price comparison.
+
+No eBay API credentials are required. eBay can block public page requests, so the manual market-value field is available as a fallback.

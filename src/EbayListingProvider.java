@@ -108,7 +108,7 @@ final class EbayListingProvider implements ListingProvider {
                 html);
     }
 
-    private static boolean isEbayUrl(URI url) {
+    static boolean isEbayUrl(URI url) {
         if (url == null || !"https".equalsIgnoreCase(url.getScheme()) || url.getHost() == null) {
             return false;
         }

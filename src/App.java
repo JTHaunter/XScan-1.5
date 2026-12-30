@@ -50,6 +50,7 @@ public class App {
 
     private final JFrame window = new JFrame("XScan | Listing Inspector");
     private final JTextField listingUrl = new JTextField();
+    private final JTextField manualReferencePrice = new JTextField();
     private final JTextField ollamaUrl = new JTextField("http://localhost:11434");
     private final JTextField modelName = new JTextField("qwen2.5vl:3b");
     private final JButton analyzeButton = new GlossyButton("Analyze listing", BLUE, CYAN);
@@ -61,10 +62,12 @@ public class App {
     private final JLabel sellerRating = new JLabel("Seller rating: —");
     private final JLabel condition = new JLabel("Listed condition: —");
     private final JLabel productRating = new JLabel("Product rating: —");
+    private final JLabel valueAssessment = new JLabel("Price comparison will appear after analyzing a listing.");
     private final JTextPane visualAssessment = new JTextPane();
     private final JTextPane pagePreview = new JTextPane();
 
     private final ListingProvider listingProvider = new EbayListingProvider();
+    private final EbayPriceComparer priceComparer = new EbayPriceComparer();
     private final OllamaClient ollamaClient = new OllamaClient();
 
     public static void main(String[] args) {
@@ -196,6 +199,17 @@ public class App {
         constraints.weightx = 0.45;
         styleField(modelName);
         inputs.add(modelName, constraints);
+
+        constraints.gridx = 0;
+        constraints.gridy = 2;
+        constraints.weightx = 0;
+        inputs.add(createFieldLabel("MANUAL MARKET VALUE (FALLBACK)"), constraints);
+        constraints.gridx = 1;
+        constraints.gridwidth = 3;
+        constraints.weightx = 1;
+        styleField(manualReferencePrice);
+        manualReferencePrice.setToolTipText("Used only when public eBay search does not return enough comparable prices.");
+        inputs.add(manualReferencePrice, constraints);
         return inputs;
     }
 
@@ -217,7 +231,11 @@ public class App {
         styleDetail(sellerRating, TEXT);
         styleDetail(condition, TEXT);
         styleDetail(productRating, TEXT);
+        valueAssessment.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        valueAssessment.setForeground(CYAN);
+        valueAssessment.setBorder(new EmptyBorder(10, 10, 10, 10));
         fields.add(price);
+        fields.add(valueAssessment);
         fields.add(seller);
         fields.add(sellerRating);
         fields.add(condition);
@@ -246,6 +264,16 @@ public class App {
         body.setOpaque(false);
         body.add(fieldScroll, BorderLayout.NORTH);
         body.add(assessmentCard, BorderLayout.CENTER);
+        JLabel disclaimer = new JLabel(
+                "<html><div style='width:320px;color:#91a9c5'>"
+                        + "ESTIMATE ONLY — Not an appraisal, financial advice, or a guarantee. "
+                        + "Results may be inaccurate or incomplete. Verify the item, condition, "
+                        + "price, shipping, taxes, and seller independently before buying. "
+                        + "You are responsible for your purchase decision."
+                        + "</div></html>");
+        disclaimer.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+        disclaimer.setBorder(new EmptyBorder(2, 4, 0, 4));
+        body.add(disclaimer, BorderLayout.SOUTH);
         panel.add(body, BorderLayout.CENTER);
         return panel;
     }
@@ -355,6 +383,7 @@ public class App {
         String url = listingUrl.getText().trim();
         String endpoint = ollamaUrl.getText().trim();
         String model = modelName.getText().trim();
+        String manualReference = manualReferencePrice.getText().trim();
         if (url.isEmpty()) {
             status.setText("Enter an eBay listing URL.");
             return;
@@ -363,21 +392,38 @@ public class App {
             status.setText("Enter the name of an installed Ollama vision model.");
             return;
         }
+        if (!manualReference.isEmpty() && !PriceValueAssessment.isValidReference(manualReference)) {
+            status.setText("Enter a valid positive manual market value, such as 120 or USD 120.");
+            return;
+        }
 
         setAnalysisButtonsEnabled(false);
-        status.setText("Loading listing and analyzing its images with Ollama...");
+        status.setText("Loading listing, checking active eBay prices, and analyzing its images...");
         visualAssessment.setText("Analysis in progress...");
         new SwingWorker<AnalysisResult, Void>() {
             @Override
             protected AnalysisResult doInBackground() throws Exception {
                 Listing listing = listingProvider.fetch(URI.create(url));
+                List<String> comparablePrices = new ArrayList<>();
+                Exception priceSearchError = null;
+                try {
+                    comparablePrices = priceComparer.findComparablePrices(listing);
+                } catch (java.io.IOException exception) {
+                    priceSearchError = exception;
+                }
+                String priceAssessment = PriceValueAssessment.evaluate(
+                        listing.price,
+                        comparablePrices,
+                        manualReference,
+                        priceSearchError);
+
                 String assessment;
                 try {
                     assessment = ollamaClient.assessCondition(listing, endpoint, model);
                 } catch (Exception exception) {
-                    return new AnalysisResult(listing, null, exception);
+                    return new AnalysisResult(listing, priceAssessment, null, exception);
                 }
-                return new AnalysisResult(listing, assessment, null);
+                return new AnalysisResult(listing, priceAssessment, assessment, null);
             }
 
             @Override
@@ -386,6 +432,9 @@ public class App {
                 try {
                     AnalysisResult result = get();
                     showListing(result.listing);
+                    valueAssessment.setText("<html><div style='width:310px'>"
+                            + Listing.htmlEscape(result.priceAssessment).replace("\n", "<br>")
+                            + "</div></html>");
                     if (result.assessmentError != null) {
                         visualAssessment.setText(
                                 "The listing was loaded, but Ollama analysis failed:\n"
@@ -506,11 +555,17 @@ public class App {
 
     private static final class AnalysisResult {
         private final Listing listing;
+        private final String priceAssessment;
         private final String assessment;
         private final Exception assessmentError;
 
-        private AnalysisResult(Listing listing, String assessment, Exception assessmentError) {
+        private AnalysisResult(
+                Listing listing,
+                String priceAssessment,
+                String assessment,
+                Exception assessmentError) {
             this.listing = listing;
+            this.priceAssessment = priceAssessment;
             this.assessment = assessment;
             this.assessmentError = assessmentError;
         }
